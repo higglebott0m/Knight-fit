@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Knight Fit</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#1b1b2f;color:#eee;margin:auto;padding:16px;max-width:520px}
+h1,h2{margin:8px 0}.card{background:#27274a;border-radius:12px;padding:14px;margin:12px 0}
+input,select,button,textarea{font-size:16px;padding:10px;margin:4px 0;border-radius:8px;border:0;width:100%;box-sizing:border-box}
+button{background:#f5b301;color:#222;font-weight:bold}.row{display:flex;gap:8px}
+.bar{background:#111;border-radius:8px;height:14px;overflow:hidden}.bar div{background:#4caf50;height:100%}
+.knight{font-size:90px;text-align:center}.small{color:#aaa;font-size:13px}.big{font-size:20px;font-weight:bold}
+nav{display:flex;gap:6px}nav button{background:#3a3a6a;color:#eee}.click{cursor:pointer}
+</style></head><body>
+<h1>⚔️ Knight Fit</h1>
+<div id='app'></div>
+<script>
+const K='knightfit';
+let S=JSON.parse(localStorage.getItem(K)||'null')||{profile:null,days:{}};
+let tab='today',view=null;
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+const today=()=>new Date().toISOString().slice(0,10);
+const get=d=>S.days[d]||{meals:[],workouts:[],note:''};
+const day=d=>S.days[d]||(S.days[d]={meals:[],workouts:[],note:''});
+function target(p){let bmr=10*p.weight+6.25*p.height-5*p.age+(p.sex=='m'?5:-161);let t=bmr*p.activity;return Math.round(t+(p.goal=='lose'?-400:p.goal=='gain'?300:0));}
+function totals(d){let t={cal:0,p:0,c:0,f:0,min:0};get(d).meals.forEach(m=>{t.cal+=m.cal;t.p+=m.p;t.c+=m.c;t.f+=m.f});get(d).workouts.forEach(w=>t.min+=w.min);return t}
+function dayXp(d){const t=totals(d),p=S.profile;let x=t.min*2+get(d).workouts.length*20;if(t.cal>0){x+=10;if(t.p>=p.weight*1.2)x+=20;if(Math.abs(t.cal-target(p))<250)x+=20}return x}
+function xp(){let x=0;for(const d in S.days)x+=dayXp(d);return x}
+const gear=[[0,'Rags and a stick','🧍'],[100,'Leather armour','🛡️'],[300,'Iron helmet and sword','⚔️'],[700,'Steel plate armour','🏰'],[1500,'Golden knight','👑'],[3000,'Legendary dragon slayer','🐉']];
+function level(){const x=xp();let i=0;gear.forEach((g,n)=>{if(x>=g[0])i=n});return i}
+function setup(){document.getElementById('app').innerHTML=`<div class=card><h2>Set up your knight</h2>
+<input id=name placeholder='Name'><input id=age type=number placeholder='Age'>
+<div class=row><input id=height type=number placeholder='Height cm'><input id=weight type=number placeholder='Weight kg'></div>
+<select id=sex><option value=m>Male</option><option value=f>Female</option></select>
+<select id=activity><option value=1.2>Mostly sitting</option><option value=1.375>Lightly active</option><option value=1.55>Active</option><option value=1.725>Very active</option></select>
+<select id=goal><option value=lose>Lose weight</option><option value=keep>Maintain</option><option value=gain>Build muscle</option></select>
+<button onclick='saveProfile()'>Begin quest</button></div>`}
+function saveProfile(){const g=i=>document.getElementById(i).value;S.profile={name:g('name')||'Knight',age:+g('age'),height:+g('height'),weight:+g('weight'),sex:g('sex'),activity:+g('activity'),goal:g('goal')};if(!S.profile.age||!S.profile.height||!S.profile.weight){S.profile=null;return alert('Fill in age, height and weight')}save();render()}
+function addMeal(){const g=i=>document.getElementById(i).value;const cal=+g('cal');if(!cal)return;day(today()).meals.push({n:g('mn')||'Meal',cal,p:+g('mp')||0,c:+g('mc')||0,f:+g('mf')||0});save();render()}
+function addWork(){const g=i=>document.getElementById(i).value;const min=+g('wm');if(!min)return;day(today()).workouts.push({t:g('wt'),min});save();render()}
+function del(type,i){day(today())[type].splice(i,1);save();render()}
+function saveNote(d,v){day(d).note=v;save()}
+function nav(t){tab=t;view=null;render()}
+function openDay(d){if(!d)return;view=d;tab='history';render()}
+function pct(a,b){return Math.min(100,b?a/b*100:0)}
+function dayView(d){const p=S.profile,T=target(p),t=totals(d),g=get(d),pg=Math.round(p.weight*1.2);
+const ds=Object.keys(S.days).filter(x=>x<d&&(totals(x).cal||totals(x).min)).sort();const prev=ds.length?ds[ds.length-1]:null;
+let cmp='';if(prev){const b=totals(prev);cmp=`<div class=small>Compared with ${prev}: ${t.cal-b.cal>=0?'+':''}${t.cal-b.cal} kcal, ${t.p-b.p>=0?'+':''}${t.p-b.p}g protein, ${t.c-b.c>=0?'+':''}${t.c-b.c}g carbs, ${t.min-b.min>=0?'+':''}${t.min-b.min} min exercise ${t.min<b.min?'(lazier 😴)':t.min>b.min?'(more active 💪)':''}</div>`}
+return `<button onclick='view=null;render()'>← Back to all days</button>
+<div class=card><input type=date value='${d}' onchange='openDay(this.value)'><h2>${d}</h2><div class=small>XP earned this day: <b>${dayXp(d)}</b></div>${cmp}</div>
+<div class=card><h2>Nutrition</h2>
+<div>Calories: <b>${t.cal}</b> / ${T} kcal</div><div class=bar><div style='width:${pct(t.cal,T)}%'></div></div>
+<div>Protein: <b>${t.p}g</b> / ${pg}g goal</div><div class=bar><div style='width:${pct(t.p,pg)}%'></div></div>
+<div class=small>Carbs ${t.c}g · Fat ${t.f}g</div></div>
+<div class=card><h2>Meals</h2>${g.meals.length?g.meals.map(m=>`<div>${m.n}: <b>${m.cal}</b> kcal <span class=small>P ${m.p}g · C ${m.c}g · F ${m.f}g</span></div>`).join(''):'<div class=small>Nothing logged</div>'}</div>
+<div class=card><h2>Workouts (${t.min} min total)</h2>${g.workouts.length?g.workouts.map(w=>`<div>${w.t}: <b>${w.min}</b> min</div>`).join(''):'<div class=small>Nothing logged</div>'}</div>
+<div class=card><h2>Notes</h2><textarea rows=3 placeholder='How did the day go?' onchange="saveNote('${d}',this.value)">${g.note||''}</textarea></div>`}
+function render(){if(!S.profile)return setup();const p=S.profile,T=target(p),t=totals(today()),L=level(),x=xp(),next=gear[L+1];
+let h=`<div class=card><div class=knight>${gear[L][2]}</div><h2 style='text-align:center'>${p.name}: ${gear[L][1]}</h2><div class=small style='text-align:center'>${x} XP${next?' / next gear at '+next[0]:' (max level!)'}</div><div class=bar><div style='width:${next?Math.min(100,(x-gear[L][0])/(next[0]-gear[L][0])*100):100}%'></div></div></div>
+<nav><button onclick="nav('today')">Today</button><button onclick="nav('history')">History</button><button onclick="nav('profile')">Profile</button></nav>`;
+if(tab=='today'){h+=`<div class=card><h2>Today</h2><div>${t.cal} / ${T} kcal</div><div class=bar><div style='width:${pct(t.cal,T)}%'></div></div><div class=small>Protein ${t.p}g · Carbs ${t.c}g · Fat ${t.f}g · Exercise ${t.min} min</div></div>
+<div class=card><h2>Add food</h2><input id=mn placeholder='Food'><input id=cal type=number placeholder='Calories'><div class=row><input id=mp type=number placeholder='Protein g'><input id=mc type=number placeholder='Carbs g'><input id=mf type=number placeholder='Fat g'></div><button onclick=addMeal()>Add</button>${get(today()).meals.map((m,i)=>`<div class=small>${m.n}: ${m.cal} kcal <a href=# onclick="del('meals',${i});return false">remove</a></div>`).join('')}</div>
+<div class=card><h2>Add workout</h2><select id=wt><option>Run</option><option>Weights</option><option>Walk</option><option>Cycling</option><option>Swimming</option><option>Other</option></select><input id=wm type=number placeholder='Minutes'><button onclick=addWork()>Add</button>${get(today()).workouts.map((w,i)=>`<div class=small>${w.t}: ${w.min} min <a href=# onclick="del('workouts',${i});return false">remove</a></div>`).join('')}</div>`}
+if(tab=='history'){if(view){h+=dayView(view)}else{const ds=Object.keys(S.days).filter(d=>totals(d).cal||totals(d).min).sort().reverse();const n=Math.min(ds.length,14);const avg=k=>n?Math.round(ds.slice(0,n).reduce((a,d)=>a+totals(d)[k],0)/n):0;
+h+=`<div class=card><h2>Jump to any date</h2><input type=date onchange='openDay(this.value)'><div class=small>Average of your last ${n} logged days: ${avg('cal')} kcal, ${avg('p')}g protein, ${avg('c')}g carbs, ${avg('min')} min exercise</div></div>`;
+if(!ds.length)h+=`<div class=card class=small>No days logged yet.</div>`;
+ds.forEach(d=>{const a=totals(d);h+=`<div class='card click' onclick="openDay('${d}')"><b>${d}</b> <span class=small>(${dayXp(d)} XP)</span><div class=small>${a.cal} kcal · P ${a.p}g · C ${a.c}g · F ${a.f}g · ${a.min} min exercise</div><div class=small>Tap for the full day ›</div></div>`})}}
+if(tab=='profile'){h+=`<div class=card><h2>${p.name}</h2><div class=small>${p.age} yrs, ${p.height} cm, ${p.weight} kg. Daily target: ${T} kcal</div><button onclick='S.profile=null;save();render()'>Edit profile</button></div>`}
+document.getElementById('app').innerHTML=h}
+render();
+</script></body></html>
